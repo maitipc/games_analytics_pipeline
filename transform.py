@@ -42,7 +42,7 @@ def create_dataframes(games_raw):
 
 			platforms_records.append({
 				"platform_id": platform["id"],
-				"platform_name": platform["name"],
+				"name": platform["name"],
 				"games_count": platform["games_count"]
 			})
 
@@ -68,7 +68,7 @@ def create_dataframes(games_raw):
 			game_ratings_records.append({
 				"game_id": game["id"],
 				"rating_type_id": r["id"],
-				"count": r["count"],
+				"games_count": r["count"],
 				"percent": r["percent"]
 			})
 
@@ -82,7 +82,7 @@ def create_dataframes(games_raw):
 	for game in games_raw:
 		for genres in game["genres"]:
 			genres_records.append({
-				"id": genres["id"],
+				"genre_id": genres["id"],
 				"name": genres["name"],
 				"games_count": genres["games_count"]
 			})
@@ -102,7 +102,7 @@ def create_dataframes(games_raw):
 	for game in games_raw:
 		for tags in game["tags"]:
 			tags_records.append({
-				"id": tags["id"],
+				"tag_id": tags["id"],
 				"name": tags["name"],
 				"games_count": tags["games_count"]
 			})
@@ -118,7 +118,7 @@ def create_dataframes(games_raw):
 	return {
 		"games": games_df,
 		"platforms": platforms_df,
-		"game_platform": game_platform_df,
+		"game_platforms": game_platform_df,
 		"rating_types": rating_types_df,
 		"game_ratings": game_ratings_df,
 		"genres": genres_df,
@@ -127,21 +127,54 @@ def create_dataframes(games_raw):
 		"game_tags": game_tags_df
 	}
 
+# Criando dataframes derivados de Games
+def create_derived_dataframes(dataframes):
+	games_base = dataframes["games"]
+ 
+	# Games Dataframe:
+	games_df = games_base[["game_id", "name", "released"]]
+	dataframes["games"] = games_df
+
+	# Game_Metrics Dataframe:
+	game_metrics_df = games_base[["game_id", "rating", "metacritic", "added", "yet", "owned", "beaten", "toplay", "dropped", "playing"]]
+ 
+	# Adicionando métricas derivadas:
+	game_metrics_df = game_metrics_df.copy() # Para evitar erro de SettingWithCopyWarning
+	game_metrics_df["completion_rate"] = game_metrics_df["beaten"] / (game_metrics_df["owned"] + 1e-8) # Evitando divisão por zero, adicionando uma pequena constante ao denominador
+	game_metrics_df["drop_rate"] = game_metrics_df["dropped"] / (game_metrics_df["owned"] + 1e-8) # Evitando divisão por zero, adicionando uma pequena constante ao denominador
+	game_metrics_df["engagement_score"] = game_metrics_df["playing"] + game_metrics_df["beaten"]	
+                                                          
+	dataframes["game_metrics"] = game_metrics_df
+
+	return dataframes
+
 # Limpando os dataframes, convertendo os dados para os tipos corretos 
 def clean_dataframes(dataframes):
+    # Games
 	games = dataframes["games"]
-
-	games["released"] = pd.to_datetime(games["released"], errors="coerce")
-	games["rating"] = pd.to_numeric(games["rating"], errors="coerce")
-	games["metacritic"] = pd.to_numeric(games["metacritic"], errors="coerce")
-	games["added"] = pd.to_numeric(games["added"], errors="coerce")
-	games["yet"] = pd.to_numeric(games["yet"], errors="coerce")
-	games["owned"] = pd.to_numeric(games["owned"], errors="coerce")
-	games["beaten"] = pd.to_numeric(games["beaten"], errors="coerce")
-	games["toplay"] = pd.to_numeric(games["toplay"], errors="coerce")
-	games["dropped"] = pd.to_numeric(games["dropped"], errors="coerce")
-	games["playing"] = pd.to_numeric(games["playing"], errors="coerce")
-
+	
+	games["released"] = pd.to_datetime(games["released"], errors="coerce").dt.date
+	
 	dataframes["games"] = games
+	
+	# Game_Metrics
+	game_metrics = dataframes["game_metrics"]
+
+	game_metrics["rating"] = pd.to_numeric(game_metrics["rating"], errors="coerce")
+	game_metrics["metacritic"] = pd.to_numeric(game_metrics["metacritic"], errors="coerce")
+	game_metrics["added"] = pd.to_numeric(game_metrics["added"], errors="coerce")
+	game_metrics["yet"] = pd.to_numeric(game_metrics["yet"], errors="coerce")
+	game_metrics["owned"] = pd.to_numeric(game_metrics["owned"], errors="coerce")
+	game_metrics["beaten"] = pd.to_numeric(game_metrics["beaten"], errors="coerce")
+	game_metrics["toplay"] = pd.to_numeric(game_metrics["toplay"], errors="coerce")
+	game_metrics["dropped"] = pd.to_numeric(game_metrics["dropped"], errors="coerce")
+	game_metrics["playing"] = pd.to_numeric(game_metrics["playing"], errors="coerce")
+	game_metrics["engagement_score"] = pd.to_numeric(game_metrics["engagement_score"], errors="coerce")
+	
+	# Arredondando completion_rate e drop_rate para 2 casas decimais
+	game_metrics["completion_rate"] = pd.to_numeric(game_metrics["completion_rate"].round(2), errors="coerce")
+	game_metrics["drop_rate"] = pd.to_numeric(game_metrics["drop_rate"].round(2), errors="coerce")
+
+	dataframes["game_metrics"] = game_metrics
 
 	return dataframes
